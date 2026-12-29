@@ -1,0 +1,54 @@
+appId: org.cdd.presenter
+productName: CdD Presenter
+copyright: Ciudad de Dios
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - build/icon.png
+  - build/bundled-bibles/*.json
+asar: true
+afterPack: build/afterPack.cjs
+win:
+  icon: build/icon.ico
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: CdD Presenter
+  license: build/requisitos.txt
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  language: '3082'
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+dmg:
+  title: 'CdD Presenter ${version}'
+  iconSize: 96
+  contents:
+    - x: 140
+      y: 170
+      type: file
+    - x: 400
+      y: 170
+      type: link
+      path: /Applications
+  window:
+    width: 540
+    height: 360

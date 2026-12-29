@@ -1,0 +1,31 @@
+﻿====================================================================
+                     CdD Presenter - Versión 1.4.0
+             Proyectando mensajes, compartiendo esperanza.
+====================================================================
+
+REQUISITOS MÍNIMOS DEL SISTEMA (WINDOWS)
+--------------------------------------------------------------------
+  * Sistema operativo : Windows 10 o Windows 11 (64 bits)
+                        (No compatible con Windows 7/8 ni 32 bits)
+  * Procesador        : Dual-Core 64 bits (Intel Core i3 / AMD o eq.)
+  * Memoria RAM       : 4 GB mínimo (8 GB recomendado para videos HD)
+  * Espacio en disco  : 300 MB libres (más espacio para Biblias y videos)
+  * Pantalla          : 1280x720 o superior (soporta 2° monitor/proyector
+                        y pantalla independiente de Escenario / Pastor)
+
+RECOMENDACIONES PARA EQUIPOS SENCILLOS
+--------------------------------------------------------------------
+  * Para fondos en movimiento, prefiere videos MP4 (H.264) en 720p.
+  * Si usas solo letras, Biblias e imágenes, el consumo es muy bajo.
+
+LICENCIA Y CRÉDITOS
+--------------------------------------------------------------------
+  Creado por: Eduardo Ramírez Martínez (San José, Costa Rica)
+  Software gratuito y de código abierto (Licencia MIT).
+  Desarrollado sin fines de lucro para servir a la comunidad Cristiana.
+
+  «Todo lo que hagáis, hacedlo de corazón, como para el Señor».
+  Colosenses 3:23
+
+Al continuar con la instalación confirmas que conoces estos requisitos
+y podrás elegir la carpeta de instalación en el siguiente paso.
