@@ -24,7 +24,7 @@ jobs:
       - name: Empaquetar instalador Windows (.exe)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --win nsis
+        run: npx electron-builder --win nsis --publish never
       - name: Subir instalador Windows
         uses: actions/upload-artifact@v4
         with:
@@ -45,7 +45,7 @@ jobs:
       - name: Empaquetar instaladores macOS (.dmg arm64 + x64)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg --arm64 --x64
+        run: npx electron-builder --mac dmg --arm64 --x64 --publish never
       - name: Subir instaladores macOS
         uses: actions/upload-artifact@v4
         with:
