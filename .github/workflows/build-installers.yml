@@ -18,8 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run build
       - run: npm test
       - name: Empaquetar instalador Windows (.exe)
@@ -34,14 +33,13 @@ jobs:
 
   build-macos:
     name: macOS (DMG Apple Silicon + Intel)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run build
       - run: npm test
       - name: Empaquetar instaladores macOS (.dmg arm64 + x64)
