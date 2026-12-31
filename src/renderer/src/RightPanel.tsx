@@ -79,6 +79,7 @@ interface Props {
   onTransition: (t: 'cut' | 'fade') => void
   transitionDuration: number
   onTransitionDuration: (ms: number) => void
+  previewMotion: boolean
   onTheme: (t: Theme) => void
   notify: (msg: string, kind?: 'error' | 'ok') => void
 }
@@ -182,7 +183,12 @@ export function RightPanel(p: Props): JSX.Element {
       </div>
       <div className="monitor-wrap">
         <div className={`monitor-screen ${p.status.audience.open ? 'live' : ''}`}>
-          <Slide state={p.live} />
+          <Slide
+            state={p.live}
+            previewMotion={p.previewMotion}
+            previewPaused={hasVideo && activeProg ? activeProg.paused : undefined}
+            previewSyncTime={hasVideo && activeProg ? activeProg.time : undefined}
+          />
           {p.live.black && <span className="monitor-tag black">NEGRO</span>}
           {!p.live.black && p.live.logo && <span className="monitor-tag logo">LOGO</span>}
         </div>
@@ -270,7 +276,7 @@ export function RightPanel(p: Props): JSX.Element {
                   </span>
                 </div>
               ) : (
-                <Slide state={p.preview} />
+                <Slide state={p.preview} previewMotion={p.previewMotion} />
               )
             ) : (
               <div className="mini-mon-empty">1 clic en una diapositiva o medio para previsualizar</div>

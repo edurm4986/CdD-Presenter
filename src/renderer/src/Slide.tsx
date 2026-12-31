@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { formatTimer } from '@shared/timers'
 import type { BackgroundLayer, OutputState, SlideContent, Theme, TimerState } from '@shared/types'
+import { LowResVideoCanvas } from './LowResVideoCanvas'
 import { RichText } from './RichText'
 import { cssFont, hexToRgba, mediaUrl, presSlideUrl, thumbUrl } from './theme'
 
@@ -122,6 +123,12 @@ interface SlideProps {
   state: OutputState
   /** true en la ventana de salida real; false en vistas previas (video silenciado). */
   live?: boolean
+  /** Habilita movimiento ligero 360p @ 15fps en vistas previas (!live) usando canvas 2D compartido. */
+  previewMotion?: boolean
+  /** Sincroniza pausa en la vista previa EN VIVO con el video real de Público. */
+  previewPaused?: boolean
+  /** Sincroniza tiempo (segundos) en la vista previa EN VIVO con el video real de Público. */
+  previewSyncTime?: number
   videoRef?: React.MutableRefObject<HTMLVideoElement | null>
   onVideoTime?: (time: number, duration: number, paused: boolean, ended: boolean) => void
 }
@@ -148,7 +155,15 @@ function renderSlideLayerContent(slide: SlideContent): JSX.Element {
 }
 
 /** Composición multicapa proporcional (fondo A/B, diapositiva A/B con fundido configurable, temporizador, mensaje, negro). */
-export function Slide({ state, live = false, videoRef, onVideoTime }: SlideProps): JSX.Element {
+export function Slide({
+  state,
+  live = false,
+  previewMotion = false,
+  previewPaused,
+  previewSyncTime,
+  videoRef,
+  onVideoTime
+}: SlideProps): JSX.Element {
   const internalRef = useRef<HTMLVideoElement | null>(null)
   const vRef = videoRef ?? internalRef
   const logoVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -340,8 +355,18 @@ export function Slide({ state, live = false, videoRef, onVideoTime }: SlideProps
           }}
         />
       )}
-      {/* En monitores de control (!live) mostramos la miniatura estática para no duplicar decodificadores GPU */}
-      {bg && bg.kind === 'video' && !live && (
+      {/* En monitores de control (!live): movimiento ligero 360p @ 15fps en canvas 2D, o miniatura estática */}
+      {bg && bg.kind === 'video' && !live && previewMotion && (
+        <LowResVideoCanvas
+          key={`lowres-${bg.mediaId}`}
+          mediaId={bg.mediaId}
+          loop={bg.loop}
+          fit={bgFit}
+          paused={previewPaused}
+          syncTime={previewSyncTime}
+        />
+      )}
+      {bg && bg.kind === 'video' && !live && !previewMotion && (
         <img
           key={`thumb-${bg.mediaId}`}
           className="slide-bg-media"
@@ -404,7 +429,15 @@ export function Slide({ state, live = false, videoRef, onVideoTime }: SlideProps
             muted
           />
         )}
-        {state.logo && state.logo.kind === 'video' && !live && (
+        {state.logo && state.logo.kind === 'video' && !live && previewMotion && (
+          <LowResVideoCanvas
+            key={`logo-lowres-${state.logo.mediaId}`}
+            mediaId={state.logo.mediaId}
+            loop
+            fit="cover"
+          />
+        )}
+        {state.logo && state.logo.kind === 'video' && !live && !previewMotion && (
           <img
             key={`logo-thumb-${state.logo.mediaId}`}
             className="slide-bg-media"

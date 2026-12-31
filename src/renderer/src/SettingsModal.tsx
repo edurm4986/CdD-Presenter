@@ -17,6 +17,8 @@ interface Props {
   onTransitionDuration: (ms: number) => void
   linesPerSlide: number
   onLinesPerSlide: (n: number) => void
+  previewMotion: boolean
+  onPreviewMotion: (enabled: boolean) => void
   gpuSafeMode: boolean
   onGpuSafeMode: (enabled: boolean) => void
   onResetLayout: () => void
@@ -33,6 +35,8 @@ export function SettingsModal({
   onTransitionDuration,
   linesPerSlide,
   onLinesPerSlide,
+  previewMotion,
+  onPreviewMotion,
   gpuSafeMode,
   onGpuSafeMode,
   onResetLayout,
@@ -112,6 +116,22 @@ export function SettingsModal({
 
           <section className="settings-sec">
             <h4 className="section-label">RENDIMIENTO Y ESTABILIDAD DE VIDEO (GPU)</h4>
+            <label className="row gap" style={{ alignItems: 'flex-start', cursor: 'pointer', marginBottom: 10 }}>
+              <input
+                type="checkbox"
+                checked={previewMotion}
+                onChange={(e) => onPreviewMotion(e.target.checked)}
+                style={{ marginTop: 3 }}
+              />
+              <span>
+                <strong>Movimiento ligero en vistas previas (360p · 15 fps)</strong>
+                <br />
+                <small className="muted">
+                  Muestra movimiento en los monitores EN VIVO y PREVIA en baja resolución para cuidar el rendimiento.
+                  La pantalla real del Público siempre proyecta a su resolución completa.
+                </small>
+              </span>
+            </label>
             <label className="row gap" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
               <input
                 type="checkbox"

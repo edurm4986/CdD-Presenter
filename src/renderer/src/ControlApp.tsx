@@ -96,6 +96,17 @@ const TIMERS_KEY = 'cdd.timers.v1'
 const LAST_PLAYLIST_KEY = 'cdd.lastPlaylistId.v1'
 const SLIDE_SCALE_KEY = 'cdd.slideScale.v1'
 const TRANSITION_KEY = 'cdd.transition.v1'
+const PREVIEW_MOTION_KEY = 'cdd.previewMotion.v1'
+
+function loadPreviewMotion(): boolean {
+  try {
+    const v = localStorage.getItem(PREVIEW_MOTION_KEY)
+    if (v === 'false') return false
+  } catch {
+    /* ignorar */
+  }
+  return true
+}
 
 function loadTransitionPrefs(): { transition: 'cut' | 'fade'; transitionDuration: number } {
   try {
@@ -307,6 +318,7 @@ export function ControlApp(): JSX.Element {
 
   /* Tema visual de la interfaz, Menú superior, Ajustes y Buscador Web */
   const [uiTheme, setUiTheme] = useState<UiTheme>(loadUiTheme)
+  const [previewMotion, setPreviewMotion] = useState<boolean>(loadPreviewMotion)
   const [gpuSafeMode, setGpuSafeMode] = useState<boolean>(false)
   const [showWebSearch, setShowWebSearch] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -333,6 +345,14 @@ export function ControlApp(): JSX.Element {
     const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 200))
     setLeftMenu({ ...payload, x, y })
   }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREVIEW_MOTION_KEY, String(previewMotion))
+    } catch {
+      /* ignorar */
+    }
+  }, [previewMotion])
 
   useEffect(() => {
     void window.api.shell
@@ -3018,6 +3038,7 @@ export function ControlApp(): JSX.Element {
           onTransition={(transition) => pushState((cur) => ({ ...cur, transition }))}
           transitionDuration={live.transitionDuration ?? 600}
           onTransitionDuration={(transitionDuration) => pushState((cur) => ({ ...cur, transitionDuration }))}
+          previewMotion={previewMotion}
           onTheme={changeTheme}
           notify={notify}
         />
@@ -3041,6 +3062,8 @@ export function ControlApp(): JSX.Element {
           onTransitionDuration={(transitionDuration) => pushState((cur) => ({ ...cur, transitionDuration }))}
           linesPerSlide={linesPerSlide}
           onLinesPerSlide={changeLinesPerSlide}
+          previewMotion={previewMotion}
+          onPreviewMotion={setPreviewMotion}
           gpuSafeMode={gpuSafeMode}
           onGpuSafeMode={(enabled) => {
             setGpuSafeMode(enabled)
