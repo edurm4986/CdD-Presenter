@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { stripRichTags, wrapRichText, type SpanStyle } from '@shared/richText'
+import type { SpanStyle } from '@shared/richText'
 import {
   arrangementFromNames,
   arrangementNames,
@@ -10,6 +10,12 @@ import {
   songToText
 } from '@shared/songs'
 import { EMPTY_OUTPUT, type FontInfo, type OutputState, type Song, type Theme } from '@shared/types'
+import {
+  editorDomToRichText,
+  getEditorCaretOffset,
+  richTextToEditorHtml,
+  spanStyleToEditorCss
+} from './richEditorHtml'
 import { Slide } from './Slide'
 import { SYSTEM_FONTS } from './theme'
 
@@ -42,6 +48,29 @@ function slideAtCursor(text: string, pos: number): string {
   return chunk || 'Selecciona una palabra o línea para combinar tipografías y efectos neón'
 }
 
+function closestLineBlock(root: HTMLElement, node: Node | null): HTMLElement | null {
+  let cur: Node | null = node
+  while (cur && cur !== root) {
+    if (cur.nodeType === Node.ELEMENT_NODE) {
+      const el = cur as HTMLElement
+      if (el.parentNode === root && (el.tagName === 'DIV' || el.tagName === 'P')) return el
+    }
+    cur = cur.parentNode
+  }
+  return null
+}
+
+function closestRichSpan(root: HTMLElement, node: Node | null): HTMLElement | null {
+  let cur: Node | null = node
+  while (cur && cur !== root) {
+    if (cur.nodeType === Node.ELEMENT_NODE && (cur as HTMLElement).hasAttribute('data-rich')) {
+      return cur as HTMLElement
+    }
+    cur = cur.parentNode
+  }
+  return null
+}
+
 export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onClose }: Props): JSX.Element {
   const [title, setTitle] = useState(song.title)
   const [author, setAuthor] = useState(song.author)
@@ -55,7 +84,7 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
   const [saving, setSaving] = useState(false)
   const [cursorPos, setCursorPos] = useState(0)
 
-  /* Controles de estilo combinado por palabra / línea (estilo Holyrics) */
+  /* Controles de estilo combinado por palabra / línea (estilo Holyrics, 100% visual) */
   const [spanFont, setSpanFont] = useState('')
   const [spanSize, setSpanSize] = useState(1.25)
   const [spanColor, setSpanColor] = useState('#ffffff')
@@ -66,9 +95,10 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
   const [spanBold, setSpanBold] = useState(true)
   const [spanItalic, setSpanItalic] = useState(false)
 
-  const areaRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    const initial = songToText(song)
     setTitle(song.title)
     setAuthor(song.author)
     setKey(song.key)
@@ -76,9 +106,20 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
     setCcli(song.ccli)
     setCopyright(song.copyright)
     setNotes(song.notes)
-    setText(songToText(song))
+    setText(initial)
     setOrderNames(arrangementNames(song))
+    setCursorPos(0)
+    if (editorRef.current) {
+      editorRef.current.innerHTML = richTextToEditorHtml(initial)
+    }
   }, [song])
+
+  const syncFromDom = (): void => {
+    const el = editorRef.current
+    if (!el) return
+    setText(editorDomToRichText(el))
+    setCursorPos(getEditorCaretOffset(el))
+  }
 
   const parsed = useMemo(() => parseSongText(text), [text])
 
@@ -92,67 +133,146 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
   )
 
   const insertSection = (name: string): void => {
-    const el = areaRef.current
-    const tag = `[${name}]\n`
-    if (!el) {
-      setText((t) => (t.trim() ? `${t.trim()}\n\n${tag}` : tag))
-      return
+    const el = editorRef.current
+    const tag = `[${name}]`
+    if (!el) return
+    el.focus()
+    const sel = window.getSelection()
+    const div = document.createElement('div')
+    div.textContent = tag
+    const emptyLine = document.createElement('div')
+    emptyLine.innerHTML = '<br>'
+
+    const line = sel && sel.rangeCount > 0 ? closestLineBlock(el, sel.anchorNode) : null
+    if (line && line.parentNode === el) {
+      line.after(div, emptyLine)
+    } else {
+      el.appendChild(div)
+      el.appendChild(emptyLine)
     }
-    const start = el.selectionStart
-    const end = el.selectionEnd
-    const prefix = start > 0 && text[start - 1] !== '\n' ? '\n\n' : ''
-    const next = text.slice(0, start) + prefix + tag + text.slice(end)
-    setText(next)
-    requestAnimationFrame(() => {
-      el.focus()
-      const pos = start + prefix.length + tag.length
-      el.setSelectionRange(pos, pos)
-      setCursorPos(pos)
-    })
+    const r = document.createRange()
+    r.setStart(emptyLine, 0)
+    r.collapse(true)
+    sel?.removeAllRanges()
+    sel?.addRange(r)
+    syncFromDom()
   }
 
-  /** Aplica un estilo combinado a la palabra o línea seleccionada en el editor. */
+  /** Aplica un estilo visual directamente sobre la palabra seleccionada o la línea actual (sin mostrar código). */
   const applySpanStyle = (style: SpanStyle): void => {
-    const el = areaRef.current
+    const el = editorRef.current
     if (!el) return
-    let start = el.selectionStart
-    let end = el.selectionEnd
-    // Si no hay selección, toma la línea completa donde está el cursor
-    if (start === end) {
-      start = text.lastIndexOf('\n', start - 1) + 1
-      const nl = text.indexOf('\n', end)
-      end = nl === -1 ? text.length : nl
-    }
-    const selected = text.slice(start, end)
-    if (!selected.trim()) return
-    const wrapped = wrapRichText(selected, style)
-    const next = text.slice(0, start) + wrapped + text.slice(end)
-    setText(next)
-    requestAnimationFrame(() => {
+    const sel = window.getSelection()
+    if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) {
       el.focus()
-      el.setSelectionRange(start, start + wrapped.length)
-      setCursorPos(start)
-    })
+      return
+    }
+
+    const range = sel.getRangeAt(0)
+    const createStyledSpan = (plainText: string): HTMLSpanElement => {
+      const span = document.createElement('span')
+      span.className = 'rich-inline'
+      span.setAttribute('data-rich', JSON.stringify(style))
+      span.setAttribute('style', spanStyleToEditorCss(style))
+      span.textContent = plainText
+      return span
+    }
+
+    if (range.collapsed) {
+      // Sin selección: estiliza la línea completa donde está el cursor
+      const line = closestLineBlock(el, range.startContainer)
+      if (line) {
+        const plain = (line.textContent ?? '').trimEnd()
+        if (!plain.trim() || headerName(plain) !== null) return
+        line.innerHTML = ''
+        const span = createStyledSpan(plain)
+        line.appendChild(span)
+        const nextRange = document.createRange()
+        nextRange.selectNodeContents(span)
+        sel.removeAllRanges()
+        sel.addRange(nextRange)
+        syncFromDom()
+      }
+      return
+    }
+
+    // Con selección: envuelve exactamente el texto seleccionado (limpiando spans anidados)
+    const plainSelected = range.toString()
+    if (!plainSelected.trim()) return
+
+    // Si la selección está completamente dentro de un span existente y coincide con todo su texto, actualiza ese span
+    const parentSpan = closestRichSpan(el, range.commonAncestorContainer)
+    if (parentSpan && parentSpan.textContent === plainSelected) {
+      parentSpan.setAttribute('data-rich', JSON.stringify(style))
+      parentSpan.setAttribute('style', spanStyleToEditorCss(style))
+      syncFromDom()
+      return
+    }
+
+    // Si abarca varias líneas, aplica línea por línea preservando los saltos
+    if (plainSelected.includes('\n')) {
+      const lines = plainSelected.split('\n')
+      range.deleteContents()
+      const frag = document.createDocumentFragment()
+      lines.forEach((ln, idx) => {
+        if (idx > 0) frag.appendChild(document.createElement('br'))
+        if (ln.trim()) frag.appendChild(createStyledSpan(ln))
+        else frag.appendChild(document.createTextNode(ln))
+      })
+      range.insertNode(frag)
+      syncFromDom()
+      return
+    }
+
+    range.deleteContents()
+    const span = createStyledSpan(plainSelected)
+    range.insertNode(span)
+    // Deja la selección sobre el span recién estilizado para poder seguir ajustando color/tamaño
+    const nextRange = document.createRange()
+    nextRange.selectNodeContents(span)
+    sel.removeAllRanges()
+    sel.addRange(nextRange)
+    syncFromDom()
   }
 
   const removeSpanStyle = (): void => {
-    const el = areaRef.current
+    const el = editorRef.current
     if (!el) return
-    let start = el.selectionStart
-    let end = el.selectionEnd
-    if (start === end) {
-      start = text.lastIndexOf('\n', start - 1) + 1
-      const nl = text.indexOf('\n', end)
-      end = nl === -1 ? text.length : nl
+    const sel = window.getSelection()
+    if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return
+
+    const range = sel.getRangeAt(0)
+    const parentSpan = closestRichSpan(el, range.commonAncestorContainer)
+    if (parentSpan && (range.collapsed || parentSpan.textContent === range.toString())) {
+      const txt = document.createTextNode(parentSpan.textContent ?? '')
+      parentSpan.replaceWith(txt)
+      const nr = document.createRange()
+      nr.selectNodeContents(txt)
+      sel.removeAllRanges()
+      sel.addRange(nr)
+      syncFromDom()
+      return
     }
-    const cleaned = stripRichTags(text.slice(start, end))
-    const next = text.slice(0, start) + cleaned + text.slice(end)
-    setText(next)
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(start, start + cleaned.length)
-      setCursorPos(start)
-    })
+
+    if (range.collapsed) {
+      const line = closestLineBlock(el, range.startContainer)
+      if (line) {
+        const plain = line.textContent ?? ''
+        line.textContent = plain
+        syncFromDom()
+      }
+      return
+    }
+
+    const plain = range.toString()
+    range.deleteContents()
+    const txt = document.createTextNode(plain)
+    range.insertNode(txt)
+    const nr = document.createRange()
+    nr.selectNodeContents(txt)
+    sel.removeAllRanges()
+    sel.addRange(nr)
+    syncFromDom()
   }
 
   const applyCustomStyle = (): void => {
@@ -181,8 +301,10 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
   const save = async (): Promise<void> => {
     setSaving(true)
     try {
-      const sections = parsed.sections
-      const effectiveNames = orderNames.length > 0 ? orderNames : parsed.arrangementNames
+      const latestText = editorRef.current ? editorDomToRichText(editorRef.current) : text
+      const latestParsed = parseSongText(latestText)
+      const sections = latestParsed.sections
+      const effectiveNames = orderNames.length > 0 ? orderNames : latestParsed.arrangementNames
       const arrangement = arrangementFromNames(sections, effectiveNames)
       await onSave({
         ...song,
@@ -200,6 +322,8 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
       setSaving(false)
     }
   }
+
+  const keepSel = (e: React.MouseEvent): void => e.preventDefault()
 
   return (
     <div className="song-editor">
@@ -263,6 +387,7 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
             key={name}
             className="chip-btn"
             style={{ borderColor: groupColor(name) }}
+            onMouseDown={keepSel}
             onClick={() => insertSection(name)}
           >
             + {name}
@@ -273,13 +398,14 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
         </span>
       </div>
 
-      {/* Barra de letras combinadas (estilo Holyrics: palabra o línea con otra fuente, hueca, contorno y neón) */}
+      {/* Barra de letras combinadas 100% visual (sin código visible en la letra) */}
       <div className="rich-toolbar">
         <div className="row gap wrap">
           <span className="section-label">COMBINAR LETRA (SELECCIONA PALABRA O LÍNEA):</span>
           <button
             className="btn tiny"
             style={{ borderColor: '#ef4444', color: '#fca5a5' }}
+            onMouseDown={keepSel}
             onClick={() =>
               applySpanStyle({ color: 'transparent', stroke: '#ef4444', glow: '#ef4444', bold: true, size: 1.1 })
             }
@@ -290,6 +416,7 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
           <button
             className="btn tiny"
             style={{ borderColor: '#facc15', color: '#fde047' }}
+            onMouseDown={keepSel}
             onClick={() =>
               applySpanStyle({
                 font: spanFont || 'Georgia',
@@ -307,6 +434,7 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
           <button
             className="btn tiny"
             style={{ borderColor: '#38bdf8', color: '#7dd3fc' }}
+            onMouseDown={keepSel}
             onClick={() =>
               applySpanStyle({ color: 'transparent', stroke: '#38bdf8', glow: '#38bdf8', bold: true, size: 1.2 })
             }
@@ -315,11 +443,17 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
           </button>
           <button
             className="btn tiny"
+            onMouseDown={keepSel}
             onClick={() => applySpanStyle({ color: '#facc15', bold: true, size: 1.15 })}
           >
             Dorado sólido
           </button>
-          <button className="btn tiny danger" onClick={removeSpanStyle} title="Quitar estilo de la selección">
+          <button
+            className="btn tiny danger"
+            onMouseDown={keepSel}
+            onClick={removeSpanStyle}
+            title="Quitar estilo de la selección o línea actual"
+          >
             Quitar estilo
           </button>
         </div>
@@ -377,25 +511,29 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
             <input type="checkbox" checked={spanItalic} onChange={(e) => setSpanItalic(e.target.checked)} /> K
           </label>
 
-          <button className="btn primary small" onClick={applyCustomStyle}>
+          <button className="btn primary small" onMouseDown={keepSel} onClick={applyCustomStyle}>
             Aplicar a selección
           </button>
         </div>
       </div>
 
-      {/* Área de letra + vista previa 16:9 en tiempo real */}
+      {/* Editor visual WYSIWYG + vista previa 16:9 en tiempo real */}
       <div className="editor-split">
-        <textarea
-          ref={areaRef}
-          className="editor-textarea"
-          value={text}
-          placeholder={'[Verso 1]\nEscribe o pega la letra aquí...\n\n[Coro]\n...'}
-          onChange={(e) => {
-            setText(e.target.value)
-            setCursorPos(e.target.selectionStart)
+        <div
+          ref={editorRef}
+          className="editor-rich"
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={false}
+          data-placeholder={'[Verso 1]\nEscribe o pega la letra aquí...\n\n[Coro]\n...'}
+          onInput={syncFromDom}
+          onClick={() => editorRef.current && setCursorPos(getEditorCaretOffset(editorRef.current))}
+          onKeyUp={() => editorRef.current && setCursorPos(getEditorCaretOffset(editorRef.current))}
+          onPaste={(e) => {
+            e.preventDefault()
+            const plain = e.clipboardData.getData('text/plain')
+            document.execCommand('insertText', false, plain)
           }}
-          onClick={(e) => setCursorPos(e.currentTarget.selectionStart)}
-          onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart)}
         />
         <div className="editor-live-col">
           <div className="section-label">VISTA PREVIA EN VIVO</div>
@@ -403,8 +541,8 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
             <Slide state={previewState} />
           </div>
           <small className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-            Tip: selecciona una palabra (como <b>JUDÁ</b>) o coloca el cursor en una línea (como <b>DIOS DE JACOB</b>) y
-            pulsa <b>Neón Rojo</b>, <b>Neón Dorado</b> o <b>Aplicar a selección</b>.
+            Editor visual limpio: selecciona una palabra o coloca el cursor en una línea y pulsa <b>Neón Rojo</b>,{' '}
+            <b>Neón Dorado</b> o <b>Aplicar a selección</b>. Los estilos se guardan internamente sin mostrar código.
           </small>
         </div>
       </div>
@@ -418,31 +556,32 @@ export function SongEditor({ song, fonts, theme, onSave, onDelete, onExport, onC
               className="chip-btn"
               style={{ background: groupColor(s.name), color: '#fff', borderColor: 'transparent' }}
               onClick={() => addToOrder(s.name)}
-              title={`Agregar ${s.name} al final del orden`}
+              title={`Agregar "${s.name}" al orden de proyección`}
             >
               + {shortLabel(s.name)}
             </button>
           ))}
           {orderNames.length > 0 && (
-            <button className="btn small" onClick={() => setOrderNames([])}>
+            <button className="btn tiny" onClick={() => setOrderNames([])}>
               Orden original
             </button>
           )}
         </div>
-        <div className="arrangement-flow">
-          {(orderNames.length > 0 ? orderNames : parsed.sections.map((s) => s.name)).map((name, i) => (
-            <span
-              key={`${name}-${i}`}
-              className="arr-pill"
-              style={{ background: groupColor(name) }}
-              title={orderNames.length > 0 ? 'Clic para quitar de esta posición' : 'Orden natural de la letra'}
-              onClick={() => orderNames.length > 0 && removeFromOrder(i)}
-            >
-              {name}
-              {orderNames.length > 0 ? ' ×' : ''}
-            </span>
-          ))}
-        </div>
+        {orderNames.length > 0 && (
+          <div className="arrangement-flow">
+            {orderNames.map((name, i) => (
+              <span
+                key={`${name}-${i}`}
+                className="arr-pill"
+                style={{ background: groupColor(name) }}
+                onClick={() => removeFromOrder(i)}
+                title="Clic para quitar de este lugar"
+              >
+                {name} ×
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

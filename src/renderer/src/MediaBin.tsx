@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defaultMediaFit } from '@shared/presentation'
 import type { MediaCategory, MediaFit, MediaInfo, MediaKind } from '@shared/types'
 import { IconAudio, IconPlus } from './Icons'
@@ -14,6 +14,7 @@ interface Props {
   defaultBibleBgId: string | null
   height: number
   onImport: (category?: MediaCategory) => Promise<void>
+  onOpenFreeBackgrounds: (category: 'bg-songs' | 'bg-bible') => void
   onRefresh: () => Promise<void>
   onSelect: (m: MediaInfo) => void
   onLive: (m: MediaInfo) => void
@@ -22,6 +23,7 @@ interface Props {
   onSetFit: (m: MediaInfo, fit: MediaFit) => Promise<void>
   onSetDefaultBibleBg: (m: MediaInfo | null) => void
   onSetLogo: (m: MediaInfo) => void
+  onOptimizeVideo: (m: MediaInfo) => void
   onAddToPlaylist: (m: MediaInfo) => void
   onRemove: (id: string) => Promise<void>
 }
@@ -89,6 +91,7 @@ export function MediaBin({
   defaultBibleBgId,
   height,
   onImport,
+  onOpenFreeBackgrounds,
   onRefresh,
   onSelect,
   onLive,
@@ -97,13 +100,25 @@ export function MediaBin({
   onSetFit,
   onSetDefaultBibleBg,
   onSetLogo,
+  onOptimizeVideo,
   onAddToPlaylist,
   onRemove
 }: Props): JSX.Element {
   const [filter, setFilter] = useState<MediaFilter>('bg-songs')
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<{ item: MediaInfo; x: number; y: number } | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
   const attempted = useRef(new Set<string>())
+
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return
+    const rect = menuRef.current.getBoundingClientRect()
+    const nx = Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8))
+    const ny = Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))
+    if (nx !== menu.x || ny !== menu.y) {
+      setMenu((cur) => (cur ? { ...cur, x: nx, y: ny } : null))
+    }
+  }, [menu])
 
   useEffect(() => {
     if (!menu) return
@@ -179,8 +194,8 @@ export function MediaBin({
   }
 
   const openMenu = (item: MediaInfo, x: number, y: number): void => {
-    const clampedX = Math.min(x, window.innerWidth - 245)
-    const clampedY = Math.min(y, window.innerHeight - 310)
+    const clampedX = Math.min(x, window.innerWidth - 250)
+    const clampedY = Math.min(y, window.innerHeight - 480)
     setMenu({ item, x: Math.max(8, clampedX), y: Math.max(8, clampedY) })
   }
 
@@ -228,6 +243,15 @@ export function MediaBin({
               placeholder="Filtrar…"
               onChange={(e) => setQuery(e.target.value)}
             />
+            {(filter === 'bg-songs' || filter === 'bg-bible' || filter === 'all') && (
+              <button
+                className="btn small accent-outline"
+                onClick={() => onOpenFreeBackgrounds(filter === 'bg-bible' ? 'bg-bible' : 'bg-songs')}
+                title="Instalar fondos animados/HD gratis en 1 clic o descargar de páginas gratuitas"
+              >
+                ✨ Fondos gratis
+              </button>
+            )}
             <button className="btn primary small" onClick={() => void onImport(importCategory)}>
               {addButtonLabel[filter]}
             </button>
@@ -322,6 +346,7 @@ export function MediaBin({
       {/* Menú contextual seguro de Medios (sin borrados accidentales al dar clic) */}
       {menu && (
         <div
+          ref={menuRef}
           className="context-menu"
           style={{ left: menu.x, top: menu.y }}
           onClick={(e) => e.stopPropagation()}
@@ -403,6 +428,16 @@ export function MediaBin({
               >
                 Usar como Logo de la iglesia
               </button>
+              {menu.item.kind === 'video' && (
+                <button
+                  onClick={() => {
+                    onOptimizeVideo(menu.item)
+                    setMenu(null)
+                  }}
+                >
+                  Optimizar resolución (1080p / 720p)…
+                </button>
+              )}
               <div className="context-sep" />
               <div className="menu-section-label">Tamaño en pantalla</div>
               {(

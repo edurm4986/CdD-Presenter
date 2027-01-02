@@ -68,6 +68,7 @@ import {
   removeMedia,
   removeSong,
   saveBible,
+  saveGeneratedMedia,
   savePlaylists,
   saveSong,
   setMediaBackground,
@@ -633,6 +634,20 @@ function registerIpc(): void {
       fit === 'scale-down' || fit === 'contain' || fit === 'cover' || fit === 'fill' ? fit : 'scale-down'
     return setMediaFit(String(id), valid)
   })
+  ipcMain.handle(
+    'media:saveGenerated',
+    (
+      _e,
+      name: string,
+      ext: 'png' | 'webm',
+      bytes: Uint8Array,
+      category: MediaCategory,
+      thumbDataUrl?: string
+    ) => {
+      const validCat: MediaCategory = category === 'bg-bible' || category === 'bg-songs' ? category : 'bg-songs'
+      return saveGeneratedMedia(String(name), ext, bytes, validCat, thumbDataUrl)
+    }
+  )
 
   ipcMain.handle('media:import', async (_e, categoryOrBg?: MediaCategory | boolean) => {
     const title =

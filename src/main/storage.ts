@@ -530,12 +530,80 @@ export function setMediaThumb(id: string, dataUrl: string): Promise<void> {
   })
 }
 
+export function saveGeneratedMedia(
+  name: string,
+  ext: 'png' | 'webm',
+  bytes: Uint8Array,
+  category: MediaCategory = 'bg-songs',
+  thumbDataUrl?: string
+): Promise<MediaInfo> {
+  return serial(async () => {
+    if (ext !== 'png' && ext !== 'webm') throw new Error('Formato generado no permitido.')
+    const buf = Buffer.from(bytes)
+    if (buf.length === 0 || buf.length > 30 * 1024 * 1024) {
+      throw new Error('Tamaño de fondo generado fuera de límites.')
+    }
+    const genDir = join(mediaDir(), 'generated')
+    await mkdir(genDir, { recursive: true })
+    const hash = createHash('sha1').update(randomUUID()).digest('hex').slice(0, 12)
+    const id = `m-${hash}`
+    const filePath = join(genDir, `${id}.${ext}`)
+    await atomicWrite(filePath, buf)
+
+    let hasThumb = false
+    if (thumbDataUrl) {
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(thumbDataUrl)
+      if (m) {
+        const tBuf = Buffer.from(m[2], 'base64')
+        if (tBuf.length <= 512 * 1024) {
+          await mkdir(thumbsDir(), { recursive: true })
+          await atomicWrite(join(thumbsDir(), `${id}.jpg`), tBuf)
+          hasThumb = true
+        }
+      }
+    }
+
+    const targetCategory: MediaCategory = category === 'bg-bible' || category === 'bg-songs' ? category : 'bg-songs'
+    const kind: MediaKind = ext === 'webm' ? 'video' : 'image'
+    const cleanName = (name || 'Fondo gratis').trim().slice(0, 80)
+    const rec: MediaRecord = {
+      id,
+      name: cleanName,
+      kind,
+      path: filePath,
+      size: buf.length,
+      addedAt: Date.now(),
+      category: targetCategory,
+      isBackground: true,
+      fit: 'cover'
+    }
+    const records = await readMediaIndex()
+    await writeMediaIndex([...records, rec])
+    return {
+      id: rec.id,
+      name: rec.name,
+      kind: rec.kind,
+      size: rec.size,
+      addedAt: rec.addedAt,
+      missing: false,
+      hasThumb,
+      category: targetCategory,
+      isBackground: true,
+      fit: 'cover'
+    }
+  })
+}
+
 export function removeMedia(id: string): Promise<void> {
   return serial(async () => {
     if (!ID_RE.test(id)) throw new Error('Identificador de medio no válido.')
     const records = await readMediaIndex()
+    const target = records.find((r) => r.id === id)
     await writeMediaIndex(records.filter((r) => r.id !== id))
     await rm(join(thumbsDir(), `${id}.jpg`), { force: true })
+    if (target && target.path.startsWith(join(mediaDir(), 'generated'))) {
+      await rm(target.path, { force: true }).catch(() => undefined)
+    }
   })
 }
 

@@ -57,10 +57,32 @@ try {
   // 1) Crear una canción con secciones y letras combinadas (neón dorado / rojo)
   await page.click('.pp-toolbar button:has-text("Editar")')
   await page.fill('.editor-title', 'Sublime Gracia')
-  await page.fill(
-    '.editor-textarea',
-    '[Verso 1]\n<s font="Georgia" size="1.4" color="transparent" stroke="#facc15" glow="#facc15" i="1">DIOS DE JACOB</s>\nSublime gracia del <s color="transparent" stroke="#ef4444" glow="#ef4444" b="1">SEÑOR</s>\n\n[Coro]\nFui ciego mas hoy miro yo\nPerdido y Él me halló\n\n[Puente]\nTu gracia me sostuvo'
+  await page.click('.editor-rich')
+  await page.keyboard.insertText(
+    '[Verso 1]\nDIOS DE JACOB\nSublime gracia del SEÑOR\n\n[Coro]\nFui ciego mas hoy miro yo\nPerdido y Él me halló\n\n[Puente]\nTu gracia me sostuvo'
   )
+  // Selecciona "DIOS DE JACOB" en el editor visual y aplica Neón Dorado sin mostrar etiquetas <s ...>
+  await page.evaluate(() => {
+    const ed = document.querySelector('.editor-rich')
+    if (!ed) return
+    const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
+    let node
+    while ((node = walker.nextNode())) {
+      const idx = (node.textContent || '').indexOf('DIOS DE JACOB')
+      if (idx !== -1) {
+        const r = document.createRange()
+        r.setStart(node, idx)
+        r.setEnd(node, idx + 'DIOS DE JACOB'.length)
+        const s = window.getSelection()
+        s?.removeAllRanges()
+        s?.addRange(r)
+        break
+      }
+    }
+  })
+  await page.click('.rich-toolbar button:has-text("Neón Dorado")')
+  const editorVisibleText = await page.locator('.editor-rich').innerText()
+  check(!editorVisibleText.includes('<s '), 'Editor visual oculta etiquetas de estilo (<s ...>)')
   await page.screenshot({ path: join(shots, 'editor-neon.png') })
   await page.click('.song-editor button:has-text("Guardar")')
   await page.waitForSelector('.slide-card')

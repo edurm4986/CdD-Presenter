@@ -34,6 +34,7 @@ import {
 import { AboutModal } from './AboutModal'
 import { BibleTab } from './BibleTab'
 import { FontsTab } from './FontsTab'
+import { FreeBackgroundsModal } from './FreeBackgroundsModal'
 import {
   IconAudio,
   IconBible,
@@ -57,10 +58,12 @@ import { SettingsModal, UI_THEMES, type UiTheme } from './SettingsModal'
 import { SongEditor } from './SongEditor'
 import { SongStyleBar } from './SongStyleBar'
 import { ThemesView } from './ThemesView'
+import { VideoOptimizeModal, type OptimizeCandidate } from './VideoOptimizeModal'
 import { WebSongSearch } from './WebSongSearch'
 import { useFonts } from './fonts'
 import { renderPdfToPngDataUrls } from './pdfRenderer'
 import { cssFont, loadTheme, mediaUrl, presSlideUrl, saveTheme, THEME_PRESETS, thumbUrl } from './theme'
+import { probeVideoMeta } from './videoOptimizer'
 
 type View = 'show' | 'edit' | 'bible' | 'bibles' | 'fonts' | 'themes'
 type MenuId = 'archivo' | 'editar' | 'ver' | 'proyeccion' | 'temas' | 'ajustes'
@@ -321,6 +324,8 @@ export function ControlApp(): JSX.Element {
   const [previewMotion, setPreviewMotion] = useState<boolean>(loadPreviewMotion)
   const [gpuSafeMode, setGpuSafeMode] = useState<boolean>(false)
   const [showWebSearch, setShowWebSearch] = useState(false)
+  const [freeBgModalCat, setFreeBgModalCat] = useState<'bg-songs' | 'bg-bible' | null>(null)
+  const [optimizeQueue, setOptimizeQueue] = useState<OptimizeCandidate[]>([])
   const [showSettings, setShowSettings] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
   const [promptCfg, setPromptCfg] = useState<PromptConfig | null>(null)
@@ -1030,6 +1035,22 @@ export function ControlApp(): JSX.Element {
                 : `Se agregaron ${imported.length} archivos de medios.`,
             'ok'
           )
+          // Si se importan videos de fondo (>1080p, p. ej. 4K / 8K), ofrece optimizarlos a 1080p o 720p
+          if (category === 'bg-songs' || category === 'bg-bible') {
+            const videos = imported.filter((m) => m.kind === 'video')
+            if (videos.length > 0) {
+              const highRes: OptimizeCandidate[] = []
+              for (const v of videos) {
+                const meta = await probeVideoMeta(v.id)
+                if (meta && (meta.height > 1080 || meta.width > 1920)) {
+                  highRes.push({ media: v, meta, category })
+                }
+              }
+              if (highRes.length > 0) {
+                setOptimizeQueue((cur) => [...cur, ...highRes])
+              }
+            }
+          }
         }
         errors.forEach((e) => notify(e, 'error'))
       } catch (e) {
@@ -1077,6 +1098,25 @@ export function ControlApp(): JSX.Element {
           : 'Fondo por defecto para Biblias desactivado.',
         'ok'
       )
+    },
+    [notify]
+  )
+
+  const requestOptimizeVideo = useCallback(
+    async (m: MediaInfo) => {
+      if (m.kind !== 'video') return
+      const meta = await probeVideoMeta(m.id)
+      if (!meta) {
+        notify('No se pudo leer la resolución de este video.', 'error')
+        return
+      }
+      if (meta.height <= 720) {
+        notify(`"${m.name}" ya está en ${meta.width}×${meta.height} (resolución ligera).`, 'info')
+        return
+      }
+      const cat: MediaCategory =
+        m.category === 'bg-bible' || m.category === 'bg-songs' ? m.category : m.isBackground ? 'bg-songs' : 'bg-songs'
+      setOptimizeQueue((cur) => [...cur, { media: m, meta, category: cat }])
     },
     [notify]
   )
@@ -2952,6 +2992,7 @@ export function ControlApp(): JSX.Element {
                 defaultBibleBgId={defaultBibleBgId}
                 height={layout.media}
                 onImport={importMedia}
+                onOpenFreeBackgrounds={(cat) => setFreeBgModalCat(cat)}
                 onRefresh={refreshMedia}
                 onSelect={stageMedia}
                 onLive={selectMedia}
@@ -2960,6 +3001,7 @@ export function ControlApp(): JSX.Element {
                 onSetFit={changeMediaFit}
                 onSetDefaultBibleBg={assignDefaultBibleBg}
                 onSetLogo={assignLogo}
+                onOptimizeVideo={(m) => void requestOptimizeVideo(m)}
                 onAddToPlaylist={(m) =>
                   addItemToPlaylist({ id: `it-${Date.now()}`, type: 'media', mediaId: m.id, title: m.name })
                 }
@@ -3089,6 +3131,24 @@ export function ControlApp(): JSX.Element {
       )}
 
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+
+      {freeBgModalCat && (
+        <FreeBackgroundsModal
+          initialCategory={freeBgModalCat}
+          onInstalled={refreshMedia}
+          onClose={() => setFreeBgModalCat(null)}
+          notify={notify}
+        />
+      )}
+
+      {optimizeQueue.length > 0 && (
+        <VideoOptimizeModal
+          candidate={optimizeQueue[0]}
+          onDone={refreshMedia}
+          onClose={() => setOptimizeQueue((cur) => cur.slice(1))}
+          notify={notify}
+        />
+      )}
 
       {promptCfg && <PromptModal config={promptCfg} onClose={() => setPromptCfg(null)} />}
 

@@ -390,6 +390,13 @@ export interface Api {
     setCategory(id: string, category: MediaCategory): Promise<void>
     setBackground(id: string, isBackground: boolean): Promise<void>
     setFit(id: string, fit: MediaFit): Promise<void>
+    saveGenerated(
+      name: string,
+      ext: 'png' | 'webm',
+      bytes: Uint8Array,
+      category: MediaCategory,
+      thumbDataUrl?: string
+    ): Promise<MediaInfo>
   }
   presentations: {
     list(): Promise<Presentation[]>

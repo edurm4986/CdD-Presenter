@@ -41,7 +41,9 @@ const api: Api = {
     setThumb: (id, dataUrl) => ipcRenderer.invoke('media:setThumb', id, dataUrl),
     setCategory: (id, category) => ipcRenderer.invoke('media:setCategory', id, category),
     setBackground: (id, isBackground) => ipcRenderer.invoke('media:setBackground', id, isBackground),
-    setFit: (id, fit) => ipcRenderer.invoke('media:setFit', id, fit)
+    setFit: (id, fit) => ipcRenderer.invoke('media:setFit', id, fit),
+    saveGenerated: (name, ext, bytes, category, thumbDataUrl) =>
+      ipcRenderer.invoke('media:saveGenerated', name, ext, bytes, category, thumbDataUrl)
   },
   presentations: {
     list: () => ipcRenderer.invoke('presentations:list'),
