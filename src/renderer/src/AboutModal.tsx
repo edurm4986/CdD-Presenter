@@ -21,7 +21,7 @@ export function AboutModal({ onClose }: Props): JSX.Element {
           </div>
 
           <h2 className="about-title">CdD Presenter</h2>
-          <div className="about-version">Versión 1.4.5</div>
+          <div className="about-version">Versión 1.4.6</div>
           <p className="about-tagline">Proyectando mensajes, compartiendo esperanza.</p>
 
           <div className="about-text">

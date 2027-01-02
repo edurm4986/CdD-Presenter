@@ -1,5 +1,5 @@
 ﻿====================================================================
-                     CdD Presenter - Versión 1.4.5
+                     CdD Presenter - Versión 1.4.6
              Proyectando mensajes, compartiendo esperanza.
 ====================================================================
 

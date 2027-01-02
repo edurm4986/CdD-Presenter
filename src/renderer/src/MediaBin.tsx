@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defaultMediaFit } from '@shared/presentation'
 import type { MediaCategory, MediaFit, MediaInfo, MediaKind } from '@shared/types'
-import { IconAudio, IconPlus, IconTrash } from './Icons'
+import { IconAudio, IconPlus } from './Icons'
 import { mediaUrl, thumbUrl } from './theme'
 
 type MediaFilter = 'all' | 'bg-songs' | 'bg-bible' | MediaKind
@@ -323,20 +323,13 @@ export function MediaBin({
                     <div className="media-actions" onClick={(e) => e.stopPropagation()}>
                       <button
                         className="icon-btn"
-                        title="Opciones (Categoría, Fondo Biblia, Logo, Programa, Tamaño, Eliminar)"
+                        title="Opciones (Previa, Público, Categoría, Logo, Tamaño, Eliminar)"
                         onClick={(e) => {
                           const r = e.currentTarget.getBoundingClientRect()
                           openMenu(m, r.left, r.bottom + 4)
                         }}
                       >
                         ⋯
-                      </button>
-                      <button
-                        className="icon-btn danger"
-                        title="Eliminar de Medios…"
-                        onClick={() => void onRemove(m.id)}
-                      >
-                        <IconTrash size={11} />
                       </button>
                     </div>
                   </div>

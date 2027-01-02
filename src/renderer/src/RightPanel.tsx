@@ -100,6 +100,18 @@ export function RightPanel(p: Props): JSX.Element {
   const [newTimerMode, setNewTimerMode] = useState<TimerMode>('countdown')
   const [newTimerVal, setNewTimerVal] = useState('5:00')
   const [audioSearch, setAudioSearch] = useState('')
+  const [audioMenu, setAudioMenu] = useState<{ item: MediaInfo; x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    if (!audioMenu) return
+    const close = (): void => setAudioMenu(null)
+    window.addEventListener('click', close)
+    window.addEventListener('keydown', close)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('keydown', close)
+    }
+  }, [audioMenu])
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 250)
@@ -504,22 +516,71 @@ export function RightPanel(p: Props): JSX.Element {
                     className={`mini-row ${p.live.audio?.mediaId === m.id ? 'active' : ''}`}
                     onClick={() => p.onPreviewAudio(m)}
                     onDoubleClick={() => p.onPlayAudio(m)}
-                    title="1 clic: Previa · Doble clic: Reproducir en vivo"
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      setAudioMenu({
+                        item: m,
+                        x: Math.max(8, Math.min(e.clientX, window.innerWidth - 220)),
+                        y: Math.max(8, Math.min(e.clientY, window.innerHeight - 170))
+                      })
+                    }}
+                    title="1 clic: Previa · Doble clic: Reproducir en vivo · Clic derecho o ⋯: menú"
                   >
                     <IconAudio size={14} />
                     <span className="truncate grow">{m.name}</span>
                     <button
-                      className="icon-btn tiny danger"
-                      title="Eliminar audio de Medios…"
+                      className="icon-btn tiny"
+                      title="Opciones (Previa, Reproducir, Eliminar)"
                       onClick={(e) => {
                         e.stopPropagation()
-                        void p.onRemoveMedia(m.id)
+                        const r = e.currentTarget.getBoundingClientRect()
+                        setAudioMenu({
+                          item: m,
+                          x: Math.max(8, Math.min(r.left - 160, window.innerWidth - 220)),
+                          y: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 170))
+                        })
                       }}
                     >
-                      <IconTrash size={11} />
+                      ⋯
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+            {audioMenu && (
+              <div
+                className="context-menu"
+                style={{ left: audioMenu.x, top: audioMenu.y }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="context-title truncate">{audioMenu.item.name}</div>
+                <button
+                  onClick={() => {
+                    p.onPreviewAudio(audioMenu.item)
+                    setAudioMenu(null)
+                  }}
+                >
+                  Ver en Previa
+                </button>
+                <button
+                  onClick={() => {
+                    p.onPlayAudio(audioMenu.item)
+                    setAudioMenu(null)
+                  }}
+                >
+                  Reproducir en vivo
+                </button>
+                <div className="context-sep" />
+                <button
+                  className="danger-item"
+                  onClick={() => {
+                    const id = audioMenu.item.id
+                    setAudioMenu(null)
+                    void p.onRemoveMedia(id)
+                  }}
+                >
+                  Eliminar de Medios…
+                </button>
               </div>
             )}
           </div>
