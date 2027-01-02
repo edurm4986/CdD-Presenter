@@ -65,6 +65,7 @@ interface Props {
   onImportMedia: () => Promise<void>
   onPreviewAudio: (m: MediaInfo) => void
   onPlayAudio: (m: MediaInfo) => void
+  onRemoveMedia: (id: string) => Promise<void>
   timers: TimerState[]
   onTimers: (next: TimerState[]) => void
   timerOverlay: string | null
@@ -498,7 +499,7 @@ export function RightPanel(p: Props): JSX.Element {
             ) : (
               <div className="mini-list">
                 {audioList.map((m) => (
-                  <button
+                  <div
                     key={m.id}
                     className={`mini-row ${p.live.audio?.mediaId === m.id ? 'active' : ''}`}
                     onClick={() => p.onPreviewAudio(m)}
@@ -506,8 +507,18 @@ export function RightPanel(p: Props): JSX.Element {
                     title="1 clic: Previa · Doble clic: Reproducir en vivo"
                   >
                     <IconAudio size={14} />
-                    <span className="truncate">{m.name}</span>
-                  </button>
+                    <span className="truncate grow">{m.name}</span>
+                    <button
+                      className="icon-btn tiny danger"
+                      title="Eliminar audio de Medios…"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void p.onRemoveMedia(m.id)
+                      }}
+                    >
+                      <IconTrash size={11} />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { defaultMediaFit } from '@shared/presentation'
 import type { MediaCategory, MediaFit, MediaInfo, MediaKind } from '@shared/types'
-import { IconAudio, IconPlus } from './Icons'
+import { IconAudio, IconPlus, IconTrash } from './Icons'
 import { mediaUrl, thumbUrl } from './theme'
 
 type MediaFilter = 'all' | 'bg-songs' | 'bg-bible' | MediaKind
@@ -194,9 +194,7 @@ export function MediaBin({
   }
 
   const openMenu = (item: MediaInfo, x: number, y: number): void => {
-    const clampedX = Math.min(x, window.innerWidth - 250)
-    const clampedY = Math.min(y, window.innerHeight - 480)
-    setMenu({ item, x: Math.max(8, clampedX), y: Math.max(8, clampedY) })
+    setMenu({ item, x: Math.max(8, x), y: Math.max(8, y) })
   }
 
   return (
@@ -325,13 +323,20 @@ export function MediaBin({
                     <div className="media-actions" onClick={(e) => e.stopPropagation()}>
                       <button
                         className="icon-btn"
-                        title="Opciones (Categoría, Fondo Biblia, Logo, Programa, Eliminar)"
+                        title="Opciones (Categoría, Fondo Biblia, Logo, Programa, Tamaño, Eliminar)"
                         onClick={(e) => {
                           const r = e.currentTarget.getBoundingClientRect()
                           openMenu(m, r.left, r.bottom + 4)
                         }}
                       >
                         ⋯
+                      </button>
+                      <button
+                        className="icon-btn danger"
+                        title="Eliminar de Medios…"
+                        onClick={() => void onRemove(m.id)}
+                      >
+                        <IconTrash size={11} />
                       </button>
                     </div>
                   </div>

@@ -3066,6 +3066,7 @@ export function ControlApp(): JSX.Element {
           onImportMedia={importMedia}
           onPreviewAudio={stageMedia}
           onPlayAudio={selectMedia}
+          onRemoveMedia={removeMedia}
           timers={live.timers}
           onTimers={(timers) => pushState((cur) => ({ ...cur, timers }))}
           timerOverlay={live.timerOverlay}
